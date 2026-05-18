@@ -1,34 +1,33 @@
 #!/bin/bash
-# One-command setup: copies vault template + skills to your machine.
-# Run from the repo root: bash notes-system/setup.sh
-
+# Sets up ~/notes as a git clone of this repo's vault/ folder,
+# and installs Claude Code skills. Run from repo root.
 set -e
 
-VAULT="${NOTES_VAULT:-$HOME/notes}"
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+VAULT="$HOME/notes"
 SKILLS="$HOME/.claude/skills"
+REPO_URL="https://github.com/noremacttevol/texas-holdem.git"
 
-echo "Setting up notes vault at: $VAULT"
-echo "Setting up skills at:      $SKILLS"
-echo ""
+echo "=== Notes system setup ==="
 
-# Create vault
-mkdir -p "$VAULT"/_inbox "$VAULT"/_templates "$VAULT"/wiki "$VAULT"/sources "$VAULT"/projects "$VAULT"/daily
+# Clone repo into ~/notes-repo if not there, then symlink vault
+if [ ! -d "$HOME/notes-repo/.git" ]; then
+  echo "  cloning repo..."
+  git clone "$REPO_URL" "$HOME/notes-repo"
+fi
 
-# Copy vault template files (don't overwrite existing)
-for f in vault/CLAUDE.md vault/_index.md vault/_log.md vault/_inbox/inbox.md vault/_templates/wiki-page.md vault/_templates/daily-note.md; do
-  dest="$VAULT/${f#vault/}"
-  if [ ! -f "$dest" ]; then
-    cp "$(dirname "$0")/$f" "$dest"
-    echo "  created: $dest"
-  else
-    echo "  skipped (exists): $dest"
-  fi
-done
+# Make ~/notes point to the vault/ folder inside the clone
+if [ ! -e "$VAULT" ]; then
+  ln -s "$HOME/notes-repo/vault" "$VAULT"
+  echo "  linked: $VAULT → ~/notes-repo/vault"
+else
+  echo "  skipped (exists): $VAULT"
+fi
 
-# Copy skills
+# Install skills
 mkdir -p "$SKILLS"
 for skill in capture ingest-note process-inbox wiki-query weekly-review; do
-  src="$(dirname "$0")/.claude/skills/$skill"
+  src="$REPO_ROOT/notes-system/.claude/skills/$skill"
   dst="$SKILLS/$skill"
   if [ ! -d "$dst" ]; then
     cp -r "$src" "$dst"
@@ -39,8 +38,19 @@ for skill in capture ingest-note process-inbox wiki-query weekly-review; do
 done
 
 echo ""
-echo "Done! Next steps:"
-echo "  1. Open $VAULT as an Obsidian vault"
-echo "  2. Enable Obsidian Sync in Settings > Sync"
-echo "  3. cd $VAULT && claude"
-echo "  4. Type /capture to test your first note"
+echo "=== Done ==="
+echo ""
+echo "Your notes vault: $VAULT"
+echo "  (syncs with GitHub automatically via git push/pull)"
+echo ""
+echo "To use:"
+echo "  cd ~/notes && claude"
+echo ""
+echo "Obsidian:"
+echo "  Install obsidian-git plugin"
+echo "  Open ~/notes-repo as vault (not ~/notes)"
+echo "  obsidian-git will auto pull/push to GitHub"
+echo ""
+echo "Phone:"
+echo "  Open claude.ai — this repo's CLAUDE.md tells it exactly what to do"
+echo "  Say 'capture: [your thought]' and Claude writes it to GitHub directly"

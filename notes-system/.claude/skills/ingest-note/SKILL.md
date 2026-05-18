@@ -43,4 +43,9 @@ source: $ARGUMENTS
    ```
 6. **Do not modify** the source file in `~/notes/sources/`
 
+6. **Push to GitHub**:
+   ```
+   cd ~/notes && git add -A && git commit -m "ingest: $ARGUMENTS" && git push
+   ```
+
 Report: how many wiki pages were created or updated, and which ones.

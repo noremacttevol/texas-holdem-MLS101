@@ -30,4 +30,9 @@ Work through every item in the inbox above:
    [<today>] processed inbox — <N> items filed into wiki
    ```
 
+8. **Push to GitHub** so phone and Obsidian see the changes:
+   ```
+   cd ~/notes && git add -A && git commit -m "process-inbox: <N> items filed" && git push
+   ```
+
 Report: what was captured and where each item was filed.

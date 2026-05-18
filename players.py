@@ -36,7 +36,7 @@ class CmpPlayer:
         if self.hand_name:
             print(f"    Best hand: {self.hand_name}")
 
-    def decide_action(self, community_cards, current_bet=0, to_call=0):
+    def decide_action(self, community_cards, current_bet=0, to_call=0, min_raise=50):
         """
         Computer AI: look at hole cards and decide what to do.
         If there's no bet (to_call == 0), check for free on weak hands instead of folding.
@@ -68,7 +68,7 @@ class HmnPlayer(CmpPlayer):
     Only overrides decide_action so the player gets to type their choice.
     """
 
-    def decide_action(self, community_cards, current_bet=0, to_call=0):
+    def decide_action(self, community_cards, current_bet=0, to_call=0, min_raise=50):
         """Show the player their hand and ask what they want to do."""
         self.show_hand()
 
@@ -99,7 +99,24 @@ class HmnPlayer(CmpPlayer):
                 print(f"  Can't check — there's a ${current_bet} bet. Type call, raise, or fold.")
 
             elif choice in ["raise", "r", "bet", "b"]:
-                return "raise"
+                # Ask how much to raise by (on top of the current bet)
+                min_raise = min(min_raise, self.chips)
+                print(f"  You have ${self.chips}. Raise by how much? (min ${min_raise}, or 'all' to go all-in)")
+                while True:
+                    raw = input("  Raise by $").strip().lower()
+                    if raw in ["all", "a", "allin"]:
+                        return ("raise", self.chips)
+                    try:
+                        amount = int(raw)
+                    except ValueError:
+                        print("  Enter a number (or 'all').")
+                        continue
+                    if amount < min_raise:
+                        print(f"  Minimum raise is ${min_raise}.")
+                    elif amount > self.chips:
+                        print(f"  You only have ${self.chips}.")
+                    else:
+                        return ("raise", amount)
 
             else:
                 if to_call > 0:

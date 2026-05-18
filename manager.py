@@ -159,8 +159,13 @@ class TexasHoldemManager:
             if player.folded:
                 continue
 
-            to_call = max(0, current_bet - amount_in[player.name])
-            action  = player.decide_action(self.community_cards, current_bet, to_call)
+            to_call   = max(0, current_bet - amount_in[player.name])
+            action    = player.decide_action(self.community_cards, current_bet, to_call, self.BIG_BLIND)
+
+            # HmnPlayer may return ("raise", amount); AI returns plain strings
+            raise_by = self.BIG_BLIND
+            if isinstance(action, tuple):
+                action, raise_by = action
 
             if action == "fold":
                 player.folded = True
@@ -177,8 +182,7 @@ class TexasHoldemManager:
                 print(f"  {player.name} calls ${amount}. Pot: ${self.pot}")
 
             elif action == "raise":
-                # Raise by one big blind on top of whatever the current bet is
-                new_bet    = current_bet + self.BIG_BLIND
+                new_bet    = current_bet + raise_by
                 to_put_in  = min(new_bet - amount_in[player.name], player.chips)
                 player.chips           -= to_put_in
                 self.pot               += to_put_in

@@ -130,37 +130,63 @@ class TexasHoldemManager:
 
     # ── BETTING ROUND ────────────────────────────────────────────────────────
 
-    def betting_round(self, round_name):
+    def betting_round(self, round_name, current_bet=0, player_amounts=None):
         """
-        Run one betting round. Each active player decides: fold, call, or raise.
-        Pot grows with each call or raise.
+        Run one full betting round, going around the table until every active
+        player has acted and matched the current bet (or folded).
+
+        current_bet:    the amount everyone must match to stay in (0 = free to check)
+        player_amounts: chips each player already put in THIS round (used for blinds)
         """
         print(f"\n  --- {round_name} ---")
         if self.community_cards:
             print(f"  Board: {' '.join(str(c) for c in self.community_cards)}")
         print(f"  Pot: ${self.pot}")
 
-        for player in self.players:
+        # Track how much each player has put in during this betting round only
+        amount_in = {p.name: (player_amounts or {}).get(p.name, 0) for p in self.players}
+
+        # Everyone active gets to act at least once.
+        # If someone raises, the queue resets so everyone else must respond.
+        action_queue = [p for p in self.players if not p.folded]
+
+        while action_queue:
+            still_in = [p for p in self.players if not p.folded]
+            if len(still_in) <= 1:
+                break
+
+            player = action_queue.pop(0)
             if player.folded:
                 continue
 
-            action = player.decide_action(self.community_cards)
+            to_call = max(0, current_bet - amount_in[player.name])
+            action  = player.decide_action(self.community_cards, current_bet, to_call)
 
             if action == "fold":
                 player.folded = True
                 print(f"  {player.name} folds.  ({rand_choice(self.FOLD_QUOTES)})")
+
+            elif action == "check":
+                print(f"  {player.name} checks.")
+
             elif action == "call":
-                amount = self.BIG_BLIND
-                if amount <= player.chips:
-                    player.chips -= amount
-                    self.pot     += amount
-                print(f"  {player.name} calls (${amount} into pot).")
+                amount = min(to_call, player.chips)
+                player.chips        -= amount
+                self.pot            += amount
+                amount_in[player.name] += amount
+                print(f"  {player.name} calls ${amount}. Pot: ${self.pot}")
+
             elif action == "raise":
-                amount = self.BIG_BLIND * 2
-                if amount <= player.chips:
-                    player.chips -= amount
-                    self.pot     += amount
-                print(f"  {player.name} raises (${amount} into pot).  I'm your huckleberry.")
+                # Raise by one big blind on top of whatever the current bet is
+                new_bet    = current_bet + self.BIG_BLIND
+                to_put_in  = min(new_bet - amount_in[player.name], player.chips)
+                player.chips           -= to_put_in
+                self.pot               += to_put_in
+                amount_in[player.name] += to_put_in
+                current_bet = amount_in[player.name]
+                # Everyone still in (except the raiser) must respond
+                action_queue = [p for p in self.players if not p.folded and p is not player]
+                print(f"  {player.name} raises to ${current_bet}. Pot: ${self.pot}  I'm your huckleberry.")
 
     # ── SHOWDOWN ─────────────────────────────────────────────────────────────
 
@@ -209,8 +235,12 @@ class TexasHoldemManager:
         # Deal hole cards (2 per player)
         self.deal_hole_cards()
 
-        # Pre-Flop betting
-        self.betting_round("Pre-Flop")
+        # Pre-Flop: tell the betting round what each player already put in as blinds
+        blinds = {
+            self.players[1].name: self.SMALL_BLIND,
+            self.players[0].name: self.BIG_BLIND,
+        }
+        self.betting_round("Pre-Flop", current_bet=self.BIG_BLIND, player_amounts=blinds)
 
         active = [p for p in self.players if not p.folded]
         if len(active) == 0:

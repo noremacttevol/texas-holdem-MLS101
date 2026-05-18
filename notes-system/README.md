@@ -12,7 +12,7 @@ cd texas-holdem
 bash notes-system/setup.sh
 ```
 
-Then open `~/notes` as an Obsidian vault and enable Obsidian Sync.
+Then open `~/notes` as an Obsidian vault and set up sync (see below).
 
 ## Skills installed
 
@@ -65,12 +65,21 @@ Claude works until the condition is met — you don't have to prompt each step.
 └── daily/              ← Daily notes + weekly reviews
 ```
 
+## Sync setup
+
+Use **Syncthing** (free, self-hosted) to sync `~/notes` across your Linux desktop, Windows laptop, and phone.
+
+Full step-by-step guide: [docs/syncthing.md](docs/syncthing.md)
+
+**The one rule:** Syncthing only ever touches `~/notes`. Never `~`, never `~/.config`, never any system folder.
+
 ## Phone setup
 
 1. Install **Obsidian** on Android
-2. Settings → Sync → enable, paste your sync key
-3. Your vault appears on the phone — open `_inbox/inbox.md` to start capturing
-4. That's it — Claude Code on your computer handles the AI part
+2. Install **Syncthing-Fork** and connect it to your desktop (see [docs/syncthing.md](docs/syncthing.md))
+3. Open the synced `notes` folder as an Obsidian vault
+4. Open `_inbox/inbox.md` to start capturing — changes sync automatically
+5. Claude Code on your desktop handles all the AI processing
 
 ## Adding more skills
 

@@ -213,6 +213,9 @@ class TexasHoldemManager:
         self.betting_round("Pre-Flop")
 
         active = [p for p in self.players if not p.folded]
+        if len(active) == 0:
+            print("\n  Everyone folded — hand cancelled.")
+            return
         if len(active) == 1:
             winner = active[0]
         else:
@@ -221,6 +224,9 @@ class TexasHoldemManager:
             self.betting_round("Flop")
             active = [p for p in self.players if not p.folded]
 
+            if len(active) == 0:
+                print("\n  Everyone folded — hand cancelled.")
+                return
             if len(active) == 1:
                 winner = active[0]
             else:
@@ -229,6 +235,9 @@ class TexasHoldemManager:
                 self.betting_round("Turn")
                 active = [p for p in self.players if not p.folded]
 
+                if len(active) == 0:
+                    print("\n  Everyone folded — hand cancelled.")
+                    return
                 if len(active) == 1:
                     winner = active[0]
                 else:
@@ -237,6 +246,9 @@ class TexasHoldemManager:
                     self.betting_round("River")
                     active = [p for p in self.players if not p.folded]
 
+                    if len(active) == 0:
+                        print("\n  Everyone folded — hand cancelled.")
+                        return
                     if len(active) == 1:
                         winner = active[0]
                     else:

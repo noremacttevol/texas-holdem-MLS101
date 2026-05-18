@@ -179,7 +179,8 @@ class TexasHoldemManager:
                 player.chips        -= amount
                 self.pot            += amount
                 amount_in[player.name] += amount
-                print(f"  {player.name} calls ${amount}. Pot: ${self.pot}")
+                # Show the bet being matched, not the chips added (avoids "$25 vs $50" confusion)
+                print(f"  {player.name} calls ${current_bet}. Pot: ${self.pot}")
 
             elif action == "raise":
                 new_bet    = current_bet + raise_by

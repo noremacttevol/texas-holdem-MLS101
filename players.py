@@ -84,26 +84,50 @@ class HmnPlayer(CmpPlayer):
 
         while True:
             choice = input(prompt).lower().strip()
+            words  = choice.split()
+            verb   = words[0] if words else ""
+            rest   = words[1].lstrip("$") if len(words) > 1 else ""
 
-            if choice in ["fold", "f"]:
+            if not verb:
+                continue
+
+            if verb in ["fold", "f"]:
                 return "fold"
 
-            elif choice in ["call", "c"]:
+            elif verb in ["call", "c"]:
                 if to_call > 0:
                     return "call"
                 print("  Nothing to call. Type 'check' to pass or 'raise' to bet.")
 
-            elif choice in ["check", "x", "ch"]:
+            elif verb in ["check", "x", "ch"]:
                 if to_call == 0:
                     return "check"
                 print(f"  Can't check — there's a ${current_bet} bet. Type call, raise, or fold.")
 
-            elif choice in ["raise", "r", "bet", "b"]:
-                # Ask how much to raise by (on top of the current bet)
-                min_raise = min(min_raise, self.chips)
-                print(f"  You have ${self.chips}. Raise by how much? (min ${min_raise}, or 'all' to go all-in)")
+            elif verb in ["raise", "r", "bet", "b"]:
+                eff_min = min(min_raise, self.chips)
+
+                # Accept inline amount: "raise 450" or "raise $450" or just "raise"
+                if rest:
+                    if rest in ["all", "a", "allin"]:
+                        return ("raise", self.chips)
+                    try:
+                        val = int(rest)
+                        if val < eff_min:
+                            print(f"  Minimum raise is ${eff_min}.")
+                        elif val > self.chips:
+                            print(f"  You only have ${self.chips}.")
+                        else:
+                            return ("raise", val)
+                        continue
+                    except ValueError:
+                        print(f"  '{rest}' is not a number. Try: raise 200")
+                        continue
+
+                # No inline amount — prompt on the next line
+                print(f"  You have ${self.chips}. Raise by how much? (min ${eff_min}, or 'all' to go all-in)")
                 while True:
-                    raw = input("  Raise by $").strip().lower()
+                    raw = input("  Raise by $").strip().lower().lstrip("$")
                     if raw in ["all", "a", "allin"]:
                         return ("raise", self.chips)
                     try:
@@ -111,8 +135,8 @@ class HmnPlayer(CmpPlayer):
                     except ValueError:
                         print("  Enter a number (or 'all').")
                         continue
-                    if amount < min_raise:
-                        print(f"  Minimum raise is ${min_raise}.")
+                    if amount < eff_min:
+                        print(f"  Minimum raise is ${eff_min}.")
                     elif amount > self.chips:
                         print(f"  You only have ${self.chips}.")
                     else:
@@ -120,6 +144,6 @@ class HmnPlayer(CmpPlayer):
 
             else:
                 if to_call > 0:
-                    print("  Type fold, call, or raise.")
+                    print("  Type fold, call, or raise.  (e.g. raise 200)")
                 else:
-                    print("  Type check, raise, or fold.")
+                    print("  Type check, raise, or fold.  (e.g. raise 200)")

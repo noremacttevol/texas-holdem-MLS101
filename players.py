@@ -78,6 +78,9 @@ class HmnPlayer(CmpPlayer):
         if to_call > 0:
             print(f"\n  Current bet: ${current_bet}   Your cost to call: ${to_call}")
             prompt = "\n  Your action (fold / call / raise): "
+        elif current_bet > 0:
+            print(f"\n  No raise yet — you're covered (big blind posted). Check or raise?")
+            prompt = "\n  Your action (check / raise / fold): "
         else:
             print(f"\n  No bet yet — you can check for free.")
             prompt = "\n  Your action (check / raise / fold): "

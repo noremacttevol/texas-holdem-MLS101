@@ -130,13 +130,14 @@ class TexasHoldemManager:
 
     # ── BETTING ROUND ────────────────────────────────────────────────────────
 
-    def betting_round(self, round_name, current_bet=0, player_amounts=None):
+    def betting_round(self, round_name, current_bet=0, player_amounts=None, action_order=None):
         """
         Run one full betting round, going around the table until every active
         player has acted and matched the current bet (or folded).
 
-        current_bet:    the amount everyone must match to stay in (0 = free to check)
+        current_bet:   the amount everyone must match to stay in (0 = free to check)
         player_amounts: chips each player already put in THIS round (used for blinds)
+        action_order:  explicit player order — used pre-flop so BB acts last
         """
         print(f"\n  --- {round_name} ---")
         if self.community_cards:
@@ -146,9 +147,10 @@ class TexasHoldemManager:
         # Track how much each player has put in during this betting round only
         amount_in = {p.name: (player_amounts or {}).get(p.name, 0) for p in self.players}
 
-        # Everyone active gets to act at least once.
-        # If someone raises, the queue resets so everyone else must respond.
-        action_queue = [p for p in self.players if not p.folded]
+        # Use the provided order if given, otherwise default table order.
+        # Pre-flop passes an explicit order so the big blind gets to act last.
+        base_order = action_order if action_order is not None else self.players
+        action_queue = [p for p in base_order if not p.folded]
 
         while action_queue:
             still_in = [p for p in self.players if not p.folded]
@@ -179,8 +181,12 @@ class TexasHoldemManager:
                 player.chips        -= amount
                 self.pot            += amount
                 amount_in[player.name] += amount
-                # Show the bet being matched, not the chips added (avoids "$25 vs $50" confusion)
-                print(f"  {player.name} calls ${current_bet}. Pot: ${self.pot}")
+                if amount < to_call:  # all-in, couldn't fully match
+                    print(f"  {player.name} calls all-in for ${amount}. Pot: ${self.pot}")
+                elif amount < current_bet:  # had chips in already (e.g. SB completing to BB)
+                    print(f"  {player.name} calls ${current_bet} (adds ${amount}). Pot: ${self.pot}")
+                else:
+                    print(f"  {player.name} calls ${current_bet}. Pot: ${self.pot}")
 
             elif action == "raise":
                 new_bet    = current_bet + raise_by
@@ -240,12 +246,21 @@ class TexasHoldemManager:
         # Deal hole cards (2 per player)
         self.deal_hole_cards()
 
-        # Pre-Flop: tell the betting round what each player already put in as blinds
+        # Pre-Flop: BB acts last (gets the option after everyone calls the blind).
+        # Order: UTG (index 2) → ... → SB (index 1) → BB (index 0)
         blinds = {
             self.players[1].name: self.SMALL_BLIND,
             self.players[0].name: self.BIG_BLIND,
         }
-        self.betting_round("Pre-Flop", current_bet=self.BIG_BLIND, player_amounts=blinds)
+        if len(self.players) >= 3:
+            preflop_order = self.players[2:] + [self.players[1], self.players[0]]
+        else:
+            preflop_order = [self.players[1], self.players[0]]  # heads-up: SB acts first
+        self.betting_round("Pre-Flop", current_bet=self.BIG_BLIND,
+                           player_amounts=blinds, action_order=preflop_order)
+
+        # Post-flop: SB (index 1) acts first, BB (index 0) acts last — same every street
+        postflop_order = self.players[1:] + self.players[:1]
 
         active = [p for p in self.players if not p.folded]
         if len(active) == 0:
@@ -256,7 +271,7 @@ class TexasHoldemManager:
         else:
             # Flop — 3 community cards face up
             self.deal_community_cards(3)
-            self.betting_round("Flop")
+            self.betting_round("Flop", action_order=postflop_order)
             active = [p for p in self.players if not p.folded]
 
             if len(active) == 0:
@@ -267,7 +282,7 @@ class TexasHoldemManager:
             else:
                 # Turn — 1 more card
                 self.deal_community_cards(1)
-                self.betting_round("Turn")
+                self.betting_round("Turn", action_order=postflop_order)
                 active = [p for p in self.players if not p.folded]
 
                 if len(active) == 0:
@@ -278,7 +293,7 @@ class TexasHoldemManager:
                 else:
                     # River — final card
                     self.deal_community_cards(1)
-                    self.betting_round("River")
+                    self.betting_round("River", action_order=postflop_order)
                     active = [p for p in self.players if not p.folded]
 
                     if len(active) == 0:
@@ -326,6 +341,9 @@ class TexasHoldemManager:
                 print(f"  'Hell's comin' with me!' — Wyatt Earp")
                 game_on = False
                 break
+
+            # Rotate dealer: old SB (index 1) becomes new BB (index 0) next hand
+            self.players = self.players[1:] + self.players[:1]
 
             # Show chip counts
             print("\n  Chip counts:")

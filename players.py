@@ -1,11 +1,9 @@
 # players.py
-# Defines the player classes using inheritance — same concept Daniel showed
-# with BlackJackPlayer and HumBlackJackPlayer.
-#
+# Defines the player classes using inheritance
 # CmpPlayer = the base class (computer player behavior by default)
 # HmnPlayer = child class — overrides the action method to take keyboard input
 # The game manager can loop through all players and call .decide_action() on each
-# without caring which type they are. That's the polymorphism part.
+# without caring which type they are - polymorphism.
 
 
 class CmpPlayer:

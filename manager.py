@@ -33,6 +33,7 @@ class TexasHoldemManager:
         self.players         = []
         self.community_cards = []
         self.pot             = 0
+        self.btn_idx         = 0  # index of the dealer/button — advances each hand
 
     # ── HAND EVALUATION ──────────────────────────────────────────────────────
     # Works on all 7 cards at once (2 hole + 5 community).
@@ -130,37 +131,74 @@ class TexasHoldemManager:
 
     # ── BETTING ROUND ────────────────────────────────────────────────────────
 
-    def betting_round(self, round_name):
+    def betting_round(self, round_name, current_bet=0, player_amounts=None, action_order=None):
         """
-        Run one betting round. Each active player decides: fold, call, or raise.
-        Pot grows with each call or raise.
+        Run one full betting round, going around the table until every active
+        player has acted and matched the current bet (or folded).
+
+        current_bet:   the amount everyone must match to stay in (0 = free to check)
+        player_amounts: chips each player already put in THIS round (used for blinds)
+        action_order:  explicit player order — used pre-flop so BB acts last
         """
         print(f"\n  --- {round_name} ---")
         if self.community_cards:
             print(f"  Board: {' '.join(str(c) for c in self.community_cards)}")
         print(f"  Pot: ${self.pot}")
 
-        for player in self.players:
+        # Track how much each player has put in during this betting round only
+        amount_in = {p.name: (player_amounts or {}).get(p.name, 0) for p in self.players}
+
+        # Use the provided order if given, otherwise default table order.
+        # Pre-flop passes an explicit order so the big blind gets to act last.
+        base_order = action_order if action_order is not None else self.players
+        action_queue = [p for p in base_order if not p.folded]
+
+        while action_queue:
+            still_in = [p for p in self.players if not p.folded]
+            if len(still_in) <= 1:
+                break
+
+            player = action_queue.pop(0)
             if player.folded:
                 continue
 
-            action = player.decide_action(self.community_cards)
+            to_call   = max(0, current_bet - amount_in[player.name])
+            action    = player.decide_action(self.community_cards, current_bet, to_call, self.BIG_BLIND)
+
+            # HmnPlayer may return ("raise", amount); AI returns plain strings
+            raise_by = self.BIG_BLIND
+            if isinstance(action, tuple):
+                action, raise_by = action
 
             if action == "fold":
                 player.folded = True
                 print(f"  {player.name} folds.  ({rand_choice(self.FOLD_QUOTES)})")
+
+            elif action == "check":
+                print(f"  {player.name} checks.")
+
             elif action == "call":
-                amount = self.BIG_BLIND
-                if amount <= player.chips:
-                    player.chips -= amount
-                    self.pot     += amount
-                print(f"  {player.name} calls (${amount} into pot).")
+                amount = min(to_call, player.chips)
+                player.chips        -= amount
+                self.pot            += amount
+                amount_in[player.name] += amount
+                if amount < to_call:  # all-in, couldn't fully match
+                    print(f"  {player.name} calls all-in for ${amount}. Pot: ${self.pot}")
+                elif amount < current_bet:  # had chips in already (e.g. SB completing to BB)
+                    print(f"  {player.name} calls ${current_bet} (adds ${amount}). Pot: ${self.pot}")
+                else:
+                    print(f"  {player.name} calls ${current_bet}. Pot: ${self.pot}")
+
             elif action == "raise":
-                amount = self.BIG_BLIND * 2
-                if amount <= player.chips:
-                    player.chips -= amount
-                    self.pot     += amount
-                print(f"  {player.name} raises (${amount} into pot).  I'm your huckleberry.")
+                new_bet    = current_bet + raise_by
+                to_put_in  = min(new_bet - amount_in[player.name], player.chips)
+                player.chips           -= to_put_in
+                self.pot               += to_put_in
+                amount_in[player.name] += to_put_in
+                current_bet = amount_in[player.name]
+                # Everyone still in (except the raiser) must respond
+                action_queue = [p for p in self.players if not p.folded and p is not player]
+                print(f"  {player.name} raises to ${current_bet}. Pot: ${self.pot}  I'm your huckleberry.")
 
     # ── SHOWDOWN ─────────────────────────────────────────────────────────────
 
@@ -197,46 +235,85 @@ class TexasHoldemManager:
         print("  NEW HAND")
         print("="*44)
 
-        # Blinds — forced bets to start the pot
-        if len(self.players) >= 2:
-            self.players[1].chips -= self.SMALL_BLIND
-            self.pot              += self.SMALL_BLIND
-            self.players[0].chips -= self.BIG_BLIND
-            self.pot              += self.BIG_BLIND
-            print(f"  {self.players[1].name} posts small blind (${self.SMALL_BLIND})")
-            print(f"  {self.players[0].name} posts big blind (${self.BIG_BLIND})")
+        # Compute seat positions from the dealer button (all indices mod n)
+        n   = len(self.players)
+        btn = self.btn_idx % n
+        sb  = (btn + 1) % n   # small blind: one seat left of button
+        bb  = (btn + 2) % n   # big blind:   one seat left of small blind
+
+        # Post blinds
+        if n >= 2:
+            self.players[sb].chips -= self.SMALL_BLIND
+            self.pot               += self.SMALL_BLIND
+            self.players[bb].chips -= self.BIG_BLIND
+            self.pot               += self.BIG_BLIND
+            print(f"  {self.players[sb].name} posts small blind (${self.SMALL_BLIND})")
+            print(f"  {self.players[bb].name} posts big blind (${self.BIG_BLIND})")
 
         # Deal hole cards (2 per player)
         self.deal_hole_cards()
 
-        # Pre-Flop betting
-        self.betting_round("Pre-Flop")
+        # Pre-flop action order:
+        #   Standard (3+ players): UTG first, then clockwise, SB second-to-last, BB last
+        #   Heads-up (2 players):  BTN/SB acts first, BB acts last
+        blinds = {
+            self.players[sb].name: self.SMALL_BLIND,
+            self.players[bb].name: self.BIG_BLIND,
+        }
+        if n == 2:
+            preflop_order = [self.players[btn], self.players[bb]]
+        else:
+            utg = (bb + 1) % n
+            preflop_order = [self.players[(utg + i) % n] for i in range(n)]
+
+        self.betting_round("Pre-Flop", current_bet=self.BIG_BLIND,
+                           player_amounts=blinds, action_order=preflop_order)
+
+        # Post-flop action order:
+        #   Standard (3+ players): SB first, clockwise, BTN last
+        #   Heads-up (2 players):  BB first, BTN/SB last
+        if n == 2:
+            postflop_order = [self.players[bb], self.players[btn]]
+        else:
+            postflop_order = [self.players[(sb + i) % n] for i in range(n)]
 
         active = [p for p in self.players if not p.folded]
+        if len(active) == 0:
+            print("\n  Everyone folded — hand cancelled.")
+            return
         if len(active) == 1:
             winner = active[0]
         else:
             # Flop — 3 community cards face up
             self.deal_community_cards(3)
-            self.betting_round("Flop")
+            self.betting_round("Flop", action_order=postflop_order)
             active = [p for p in self.players if not p.folded]
 
+            if len(active) == 0:
+                print("\n  Everyone folded — hand cancelled.")
+                return
             if len(active) == 1:
                 winner = active[0]
             else:
                 # Turn — 1 more card
                 self.deal_community_cards(1)
-                self.betting_round("Turn")
+                self.betting_round("Turn", action_order=postflop_order)
                 active = [p for p in self.players if not p.folded]
 
+                if len(active) == 0:
+                    print("\n  Everyone folded — hand cancelled.")
+                    return
                 if len(active) == 1:
                     winner = active[0]
                 else:
                     # River — final card
                     self.deal_community_cards(1)
-                    self.betting_round("River")
+                    self.betting_round("River", action_order=postflop_order)
                     active = [p for p in self.players if not p.folded]
 
+                    if len(active) == 0:
+                        print("\n  Everyone folded — hand cancelled.")
+                        return
                     if len(active) == 1:
                         winner = active[0]
                     else:
@@ -279,6 +356,9 @@ class TexasHoldemManager:
                 print(f"  'Hell's comin' with me!' — Wyatt Earp")
                 game_on = False
                 break
+
+            # Advance the dealer button one seat clockwise
+            self.btn_idx = (self.btn_idx + 1) % len(self.players)
 
             # Show chip counts
             print("\n  Chip counts:")

@@ -33,6 +33,7 @@ class TexasHoldemManager:
         self.players         = []
         self.community_cards = []
         self.pot             = 0
+        self.btn_idx         = 0  # index of the dealer/button — advances each hand
 
     # ── HAND EVALUATION ──────────────────────────────────────────────────────
     # Works on all 7 cards at once (2 hole + 5 community).
@@ -234,33 +235,47 @@ class TexasHoldemManager:
         print("  NEW HAND")
         print("="*44)
 
-        # Blinds — forced bets to start the pot
-        if len(self.players) >= 2:
-            self.players[1].chips -= self.SMALL_BLIND
-            self.pot              += self.SMALL_BLIND
-            self.players[0].chips -= self.BIG_BLIND
-            self.pot              += self.BIG_BLIND
-            print(f"  {self.players[1].name} posts small blind (${self.SMALL_BLIND})")
-            print(f"  {self.players[0].name} posts big blind (${self.BIG_BLIND})")
+        # Compute seat positions from the dealer button (all indices mod n)
+        n   = len(self.players)
+        btn = self.btn_idx % n
+        sb  = (btn + 1) % n   # small blind: one seat left of button
+        bb  = (btn + 2) % n   # big blind:   one seat left of small blind
+
+        # Post blinds
+        if n >= 2:
+            self.players[sb].chips -= self.SMALL_BLIND
+            self.pot               += self.SMALL_BLIND
+            self.players[bb].chips -= self.BIG_BLIND
+            self.pot               += self.BIG_BLIND
+            print(f"  {self.players[sb].name} posts small blind (${self.SMALL_BLIND})")
+            print(f"  {self.players[bb].name} posts big blind (${self.BIG_BLIND})")
 
         # Deal hole cards (2 per player)
         self.deal_hole_cards()
 
-        # Pre-Flop: BB acts last (gets the option after everyone calls the blind).
-        # Order: UTG (index 2) → ... → SB (index 1) → BB (index 0)
+        # Pre-flop action order:
+        #   Standard (3+ players): UTG first, then clockwise, SB second-to-last, BB last
+        #   Heads-up (2 players):  BTN/SB acts first, BB acts last
         blinds = {
-            self.players[1].name: self.SMALL_BLIND,
-            self.players[0].name: self.BIG_BLIND,
+            self.players[sb].name: self.SMALL_BLIND,
+            self.players[bb].name: self.BIG_BLIND,
         }
-        if len(self.players) >= 3:
-            preflop_order = self.players[2:] + [self.players[1], self.players[0]]
+        if n == 2:
+            preflop_order = [self.players[btn], self.players[bb]]
         else:
-            preflop_order = [self.players[1], self.players[0]]  # heads-up: SB acts first
+            utg = (bb + 1) % n
+            preflop_order = [self.players[(utg + i) % n] for i in range(n)]
+
         self.betting_round("Pre-Flop", current_bet=self.BIG_BLIND,
                            player_amounts=blinds, action_order=preflop_order)
 
-        # Post-flop: SB (index 1) acts first, BB (index 0) acts last — same every street
-        postflop_order = self.players[1:] + self.players[:1]
+        # Post-flop action order:
+        #   Standard (3+ players): SB first, clockwise, BTN last
+        #   Heads-up (2 players):  BB first, BTN/SB last
+        if n == 2:
+            postflop_order = [self.players[bb], self.players[btn]]
+        else:
+            postflop_order = [self.players[(sb + i) % n] for i in range(n)]
 
         active = [p for p in self.players if not p.folded]
         if len(active) == 0:
@@ -342,8 +357,8 @@ class TexasHoldemManager:
                 game_on = False
                 break
 
-            # Rotate dealer: old SB (index 1) becomes new BB (index 0) next hand
-            self.players = self.players[1:] + self.players[:1]
+            # Advance the dealer button one seat clockwise
+            self.btn_idx = (self.btn_idx + 1) % len(self.players)
 
             # Show chip counts
             print("\n  Chip counts:")

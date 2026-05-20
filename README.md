@@ -1,6 +1,6 @@
 # Texas Hold'em
 
-Command-line Texas Hold'em poker. Built for the MLS-102 card game project.
+Command-line Texas Hold'em poker. Built for the MLS-101 card game project.
 
 ## How to run
 

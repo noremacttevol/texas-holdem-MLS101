@@ -5,7 +5,7 @@ Command-line Texas Hold'em poker. Built for the MLS-101 card game project.
 ## How to run
 
 ```bash
-python main.py
+python3 main.py
 ```
 
 ## File structure

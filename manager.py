@@ -152,21 +152,27 @@ class TexasHoldemManager:
 
             action = player.decide_action(self.community_cards)
 
-            if action == "fold":
+            # Unpack tuple returns like ("raise", 100) from the AI player into a plain verb + amount
+            if isinstance(action, tuple):
+                verb, amount = action[0], action[1]
+            else:
+                verb, amount = action, self.BIG_BLIND
+
+            if verb == "fold":
                 player.folded = True
                 print(f"  {player.name} folds.  ({rand_choice(self.FOLD_QUOTES)})")
-            elif action == "call":
-                amount = self.BIG_BLIND
-                if amount <= player.chips:
-                    player.chips -= amount
-                    self.pot     += amount
-                print(f"  {player.name} calls (${amount} into pot).")
-            elif action == "raise":
-                amount = self.BIG_BLIND * 2
+            elif verb == "call":
+                if self.BIG_BLIND <= player.chips:
+                    player.chips -= self.BIG_BLIND
+                    self.pot     += self.BIG_BLIND
+                print(f"  {player.name} calls (${self.BIG_BLIND} into pot).")
+            elif verb == "raise":
                 if amount <= player.chips:
                     player.chips -= amount
                     self.pot     += amount
                 print(f"  {player.name} raises (${amount} into pot).  I'm your huckleberry.")
+            elif verb == "check":
+                print(f"  {player.name} checks.")
 
     # ── SHOWDOWN ─────────────────────────────────────────────────────────────
 

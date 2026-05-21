@@ -41,6 +41,7 @@ class CmpPlayer:
             print(f"    Best hand: {self.hand_name}")
 
     def decide_action(self, community_cards, current_bet=0, to_call=0, min_raise=50):
+        # Note: This AI decision logic was suggested by AI assistance. I understand the concept but did not write this from scratch.
         # I upgraded this from the original version which only looked at hole cards.
         # The old version never checked the board so bots couldn't know if they hit a pair.
         # Now it compares hole card values against community card values to find real hands.
@@ -54,7 +55,8 @@ class CmpPlayer:
         v2 = self.hand[1].value
 
         # Pull numeric values from all community cards into a plain list
-        # so we can use .count() to check for matches
+        # so we can use .count() to check for matches.
+        # List comprehension — shorthand for a for loop that builds a list. One line instead of four.
         board_values = [c.value for c in community_cards]
 
         # .count() tells us how many times our hole card value appears on the board

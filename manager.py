@@ -44,6 +44,7 @@ class TexasHoldemManager:
         Higher score = better hand.
         """
         all_cards = hole_cards + community_cards
+        # List comprehension — shorthand for a for loop that builds a list. One line instead of four.
         values    = sorted([c.value for c in all_cards], reverse=True)
         suits     = [c.suit for c in all_cards]
 
@@ -62,6 +63,8 @@ class TexasHoldemManager:
         has_flush = any(count >= 5 for count in suit_counts.values())
 
         # Check for straight — any 5 consecutive values in the hand
+        # set() removes duplicates automatically — if we have two Kings, set(values) only keeps one.
+        # This gives us the unique card values we need to test for consecutive runs.
         unique_values = sorted(set(values), reverse=True)
         has_straight  = False
         straight_high = 0
@@ -73,6 +76,9 @@ class TexasHoldemManager:
                 break
 
         # Ace-low straight: A-2-3-4-5 (the "wheel" in poker)
+        # A set has no duplicates and supports math-style operations like intersection (&).
+        # .issubset() checks if every element of the first set exists in the second — same idea as set A & set B.
+        # Used here to detect the wheel: Ace (14) counts as 1 at the low end.
         if not has_straight and set([14, 2, 3, 4, 5]).issubset(set(values)):
             has_straight  = True
             straight_high = 5
@@ -170,6 +176,7 @@ class TexasHoldemManager:
         print("  'You tell 'em we're comin'... and hell's comin' with us.' — Wyatt Earp")
         print(f"  Final board: {' '.join(str(c) for c in self.community_cards)}")
 
+        # List comprehension — shorthand for a for loop that builds a list. One line instead of four.
         active_players = [p for p in self.players if not p.folded]
 
         for player in active_players:
@@ -178,7 +185,9 @@ class TexasHoldemManager:
             player.hand_name  = name
             player.show_hand()
 
-        # Winner = highest score
+        # Lambda — a one-line unnamed function. key=lambda p: p.score tells max() what to compare.
+        # Instead of writing a full def function, the lambda lets us say "sort by this attribute" inline.
+        # Note: Lambda syntax here was introduced to me through AI tutoring — I understand what it does but would not have written it independently yet.
         winner = max(active_players, key=lambda p: p.score)
         return winner
 

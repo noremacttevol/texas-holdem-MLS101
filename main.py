@@ -32,5 +32,8 @@ def main():
 
 # ── SECTION 3: Main Call ──────────────────────────────────────────────────────
 
+# __name__ == "__main__" is a Python convention that checks whether this file is being run directly.
+# If another file imports main.py, __name__ will be "main" instead — so main() won't auto-fire.
+# It's the standard way to make a file both importable and runnable as a script.
 if __name__ == "__main__":
     main()

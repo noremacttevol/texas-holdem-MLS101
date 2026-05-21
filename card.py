@@ -5,8 +5,9 @@
 
 class Card:
 
-    # This is a class-level dictionary — it belongs to the Card class, not any
-    # one specific card. It maps rank names to numbers so we can compare cards.
+    # Class-level dictionary — defined on the class itself, not inside __init__.
+    # That means every Card shares this one dictionary instead of each card storing its own copy.
+    # It maps rank names to numbers so we can compare cards mathematically.
     RANK_VALUES = {
         "Two": 2, "Three": 3, "Four": 4, "Five": 5, "Six": 6,
         "Seven": 7, "Eight": 8, "Nine": 9, "Ten": 10,
@@ -16,9 +17,11 @@ class Card:
     def __init__(self, rank="Two", suit="Clubs"):
         self.rank = rank
         self.suit = suit
-        # Look up the numeric value for this rank from the dictionary above
+        # Dictionary lookup — pass a key in square brackets, get the value back.
+        # self.RANK_VALUES["Ace"] returns 14. This is how I convert a rank name into a number for scoring.
         self.value = self.RANK_VALUES[rank]
 
-    # __repr__ controls what you see when you print a card object
+    # __repr__ is a dunder (double-underscore) method — Python calls it automatically when you print the object.
+    # Without it, print(card) would show something useless like <card.Card object at 0x7f...>.
     def __repr__(self):
         return f"[{self.rank} of {self.suit}]"

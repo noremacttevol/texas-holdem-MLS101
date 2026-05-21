@@ -21,15 +21,19 @@ class Deck:
 
     def reset(self):
         """Rebuild a fresh shuffled deck — called at the start of each new hand."""
-        # Build all 52 cards using nested loops (one for each suit, one for each rank)
+        # Nested loops — the outer loop goes through each suit, inner loop through each rank.
+        # Together they produce all 52 combinations (4 suits × 13 ranks).
         self.cards = []
         for suit in self.SUITS:
             for rank in self.RANKS:
                 self.cards.append(Card(rank, suit))
+        # shuffle() from the random module randomizes the list in place — no return value needed.
         shuffle(self.cards)
 
     def deal(self):
         """Remove and return the top card from the deck."""
+        # .pop() removes the last item from the list and returns it.
+        # This simulates drawing a card off the top of a shuffled deck.
         return self.cards.pop()
 
     def __repr__(self):

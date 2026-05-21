@@ -26,12 +26,15 @@ class Currency:
         return Currency(int(self.amount / other))
 
     def __iadd__(self, other):
-        # isinstance lets you add Currency + Currency or Currency + plain number
+        # isinstance() checks what type an object is at runtime.
+        # This lets += handle both Currency + Currency and Currency + plain number without crashing.
         if isinstance(other, Currency):
             self.amount += other.amount
         else:
             self.amount += int(other)
-        return self     # in-place operators must return self
+        # In-place operators (__iadd__, __isub__) must return self.
+        # Without this, a += b would set a to None instead of the updated object.
+        return self
 
     def __isub__(self, other):
         if isinstance(other, Currency):
@@ -77,6 +80,8 @@ class Currency:
     def split(self, ways):
         """Split the stack evenly — used when a pot is divided between tied winners."""
         each = int(self.amount / ways)
+        # List comprehension — shorthand for a for loop that builds a list. One line instead of four.
+        # _ is used as the loop variable when I don't actually need the loop counter for anything.
         return [Currency(each) for _ in range(ways)]
 
 
